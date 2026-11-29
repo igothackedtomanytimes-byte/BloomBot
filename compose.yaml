@@ -1,0 +1,12 @@
+services:
+  apex:
+    build: .
+    env_file: .env
+    environment:
+      DB_PATH: /data/apex.json
+      PORT: 3000
+    restart: unless-stopped
+    volumes:
+      - apex-data:/data
+volumes:
+  apex-data:
