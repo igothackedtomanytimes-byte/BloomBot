@@ -1,5 +1,0 @@
-.env
-node_modules
-*.json.tmp
-apex.json
-.git
