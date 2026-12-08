@@ -1,0 +1,122 @@
+{
+  "guild": "1575165058609053727",
+  "roles": {
+    "Co-Owner": "1576280769637130373",
+    "Developer": "1576280771352596660",
+    "Administrator": "1576280772682195014",
+    "Moderator": "1576280774607511884",
+    "Bronze CC": "1576280776066994218",
+    "Silver CC": "1576280777623212227",
+    "Gold CC": "1576280781008150711",
+    "Verified CC": "1576280783226806414",
+    "Beta Tester": "1576280786057957698",
+    "OG Member": "1576280787450601612",
+    "Member": "1576280789048627464",
+    "Updates": "1576280797399482579",
+    "Sneak Peeks": "1576530908738228355"
+  },
+  "channels": {
+    "cat:INFORMATION": "1576280798955446302",
+    "welcome": "1576280800519786518",
+    "rules": "1576280802587840674",
+    "announcements": "1576280804806361230",
+    "game-info": "1576280806849253416",
+    "get-roles": "1576280809642524894",
+    "cat:DEVELOPMENT": "1576280811714515024",
+    "sneak-peeks": "1576280813513998661",
+    "update-logs": "1576280816814919811",
+    "roadmap": "1576280818375073892",
+    "cat:COMMUNITY": "1576280820258443304",
+    "general": "1576280822435029153",
+    "media": "1576280823962017812",
+    "suggestions": "1576280826440851677",
+    "bot-commands": "1576280832992088277",
+    "cat:CONTENT CREATORS": "1576280835017941032",
+    "creator-info": "1576280836683338050",
+    "creator-apply": "1576280838495011059",
+    "creator-chat": "1576280840218874246",
+    "creator-content": "1576280842043658370",
+    "cat:SUPPORT": "1576280843838558208",
+    "open-ticket": "1576280845474340915",
+    "bug-reports": "1576280846896472205",
+    "cat:VOICE": "1576280848410345492",
+    "General": "1576280850926936334",
+    "Gaming": "1576280853762412696",
+    "cat:STAFF": "1576280875170144278",
+    "staff-chat": "1576280877384597504",
+    "mod-logs": "1576280879456723085",
+    "ticket-logs": "1576280881155416246",
+    "cat:TICKETS": "1576280882656837667",
+    "bot-control": "1576530911040766143"
+  },
+  "panels": {
+    "welcome": "1576280888914743397",
+    "rules": "1576280890726817893",
+    "creator-info": "1576280892517650588",
+    "creator-apply": "1576280894812066025",
+    "open-ticket": "1576280896510894243",
+    "get-roles": "1576280898226364458",
+    "bot-control": "1576530920737996803"
+  },
+  "tickets": {
+    "1576283588968587485": {
+      "user": "1442212943470264320",
+      "kind": "support",
+      "status": "deleted",
+      "claim": null,
+      "assigned": "1442212943470264320"
+    },
+    "1576295909128675631": {
+      "user": "1442212943470264320",
+      "kind": "cc",
+      "status": "deleted",
+      "claim": {
+        "method": "meet",
+        "profile": "https://vt.tiktok.com/ZSpMdBr6K/",
+        "followers": 500621,
+        "detail": "saudi and at 8pm"
+      },
+      "assigned": "1442212943470264320"
+    }
+  },
+  "creators": {},
+  "warnings": {},
+  "icons": {},
+  "christmas": true,
+  "security": {
+    "enabled": true,
+    "words": [],
+    "locks": {}
+  },
+  "creator_history": {},
+  "audit_log": [],
+  "config": {
+    "cc": {
+      "min_views": 25000,
+      "program_label": "APEX Creator Program",
+      "role_label": "Content Creator",
+      "reward_label": "CC name tag",
+      "reward": "content_creator",
+      "reward_enabled": true,
+      "reviewer_role_ids": []
+    },
+    "security": {
+      "spam_messages": 8,
+      "spam_window_seconds": 8,
+      "mention_limit": 6,
+      "raid_joins": 6,
+      "raid_window_seconds": 15,
+      "timeout_minutes": 2,
+      "action_cooldown_seconds": 30,
+      "raid_alert_cooldown_seconds": 60,
+      "invite_filter": true,
+      "welcome_enabled": true
+    },
+    "og": {
+      "event": null,
+      "history": [],
+      "grants": {}
+    },
+    "schema_version": 2
+  }
+}

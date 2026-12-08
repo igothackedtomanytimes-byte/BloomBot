@@ -1,0 +1,12 @@
+.env
+node_modules
+*.json.tmp
+apex.json
+.git
+tests
+*.sqlite3*
+*.db*
+*-backup.json
+.env.*
+!.env.example
+

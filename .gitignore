@@ -1,0 +1,11 @@
+.env
+.env.*
+!.env.example
+node_modules/
+apex.json*
+data/
+*.sqlite3*
+*.db*
+*-backup.json
+__pycache__/
+
