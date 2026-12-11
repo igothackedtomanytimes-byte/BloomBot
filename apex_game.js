@@ -59,12 +59,29 @@ function reason(value) {
 const FIELD_NAMES = {
   status: [], players: ['page'], inspect: ['player_id'], inventory: ['player_id', 'page'],
   catalog: ['page'], catalog_data: [], give: ['player_id', 'item', 'minutes'],
-  remove: ['player_id', 'item'], bundle: ['player_id', 'group'], role: ['player_id', 'rank'],
+  remove: ['player_id', 'item'], bundle: ['player_id', 'group'], role: ['player_id', 'rank', 'duration'],
+  grantmenu: ['player_id', 'menu', 'duration'], revokemenu: ['player_id','menu'], banfor: ['player_id','duration'],
   coins: ['player_id', 'amount'], kick: ['player_id'], ban: ['player_id', 'minutes'],
   unban: ['player_id'], bans: ['page'], logs: [], live: ['player_id', 'control', 'enabled'],
   announce: ['player_id', 'message'], room: ['player_id', 'setting', 'value'], restart: ['player_id'],
 };
 
+function duration(value) {
+  if(value==='permanent'||value==='lifetime')return value;
+  if(typeof value!=='string'||!/^[1-9][0-9]{0,8}[smhd]$/.test(value))fail('Use a duration like 1s, 10m, 1h, 7d or permanent.');
+  const seconds=Number(value.slice(0,-1))*({s:1,m:60,h:3600,d:86400})[value.slice(-1)];
+  if(seconds>31536000)fail('Temporary duration cannot exceed 365 days. Use permanent if needed.');
+  return value;
+}
+function secondsFor(value) {
+  const valid=duration(value);
+  return ['permanent','lifetime'].includes(valid)?0:Number(valid.slice(0,-1))*({s:1,m:60,h:3600,d:86400})[valid.slice(-1)];
+}
+function minutesFor(value) {
+  const seconds=secondsFor(value);
+  if(seconds%60!==0)fail('Rank and menu grants use whole minutes; try 1m or 1h.');
+  return seconds/60;
+}
 function validateFields(action, fields) {
   if (!Object.hasOwn(FIELD_NAMES, action)) fail('Unknown game action.');
   if (!fields || typeof fields !== 'object' || Array.isArray(fields)) fail('Invalid request fields.');
@@ -85,7 +102,10 @@ function validateFields(action, fields) {
       if (action === 'give') out.minutes = integer(fields.minutes ?? 0, 0, MAX_MINUTES, 'Minutes (0 means permanent)');
       break;
     case 'bundle': out.group = identifier(fields.group, 'award bundle'); break;
-    case 'role': out.rank = identifier(fields.rank, 'game rank'); break;
+    case 'role': out.rank = identifier(fields.rank, 'game rank'); if(out.rank==='owner')out.rank='delegated_owner'; if(out.rank==='moderator')out.rank='staff'; if(out.rank==='main_owner')fail('Main Owner is permanently protected. Use Owner for delegated access.'); if(fields.duration!==undefined)out.minutes=minutesFor(fields.duration); break;
+    case 'grantmenu': out.menu=choice(fields.menu,['owner','moderator'],'menu');out.minutes=minutesFor(fields.duration);break;
+    case 'revokemenu': out.menu=choice(fields.menu,['owner','moderator'],'menu');break;
+    case 'banfor': out.minutes=minutesFor(fields.duration);break;
     case 'live':
       out.control = choice(fields.control, PLAYER_CONTROLS, 'player control');
       if (fields.enabled !== undefined) {
@@ -159,8 +179,9 @@ function buildCommand() {
       subcommand('remove', 'Revoke a game item, monster, title or badge', [playerOption(), item()]),
       subcommand('bundle', 'Grant a group of game items', [playerOption(),
         stringOption('group', 'Current game award bundle', { required: true, autocomplete: true, max_length: 100 })]),
-      subcommand('role', 'Set game moderation rank; player clears staff/admin', [playerOption(),
-        stringOption('rank', 'Game moderation rank, not a Discord role', { required: true, autocomplete: true, max_length: 100 })]),
+      subcommand('role', 'Assign a game rank, including Owner; duration is optional', [playerOption(),
+        stringOption('rank', 'Game rank (Main Owner is protected)', { required: true, autocomplete: true, max_length: 100 }),
+        stringOption('duration','1h, 7d or permanent',{max_length:16})]),
       subcommand('coins', 'Add or subtract from the player’s saved wallet', [playerOption(),
         intOption('amount', 'Positive adds coins; negative subtracts coins', { required: true, min_value: -MAX_COINS, max_value: MAX_COINS })]),
       subcommand('kick', 'Disconnect an online game player', [playerOption()]),
@@ -178,6 +199,9 @@ function buildCommand() {
         stringOption('setting', 'Room setting', { required: true, choices: choices(ROOM_CONTROLS) }),
         intOption('value', 'Usually 0 or 1; keeper speed 1 to 3', { required: true, min_value: 0, max_value: 3 })]),
       subcommand('restart', 'Run the game owner room restart action', [playerOption()]),
+      subcommand('grantmenu','Grant temporary or permanent game menu access',[playerOption(),stringOption('menu','Owner or moderator menu',{required:true,choices:choices(['owner','moderator'])}),stringOption('duration','1h, 7d or permanent',{required:true,max_length:16})]),
+      subcommand('revokemenu','Revoke game menu access immediately',[playerOption(),stringOption('menu','Owner or moderator menu',{required:true,choices:choices(['owner','moderator'])})]),
+      subcommand('banfor','Ban a game player for a custom whole-minute duration',[playerOption(),stringOption('duration','1m, 10m, 1h, 7d or permanent',{required:true,max_length:16})]),
     ],
   };
 }
@@ -204,7 +228,8 @@ function errorFromServer(body, status) {
     REQUEST_ID_CONFLICT: 'This request ID was already used with different details. Review the previous action.',
     IDEMPOTENCY_CONFLICT: 'This request ID was already used with different details. Review the previous action.',
     RATE_LIMITED: 'The game bridge is busy. Wait briefly before trying again.',
-    BRIDGE_DISABLED: 'The game server adapter is disabled. Install and enable the included V64 gateway bridge.',
+    UNKNOWN_ACTION: 'This command needs the V67 server update. Existing commands still work.',
+    BRIDGE_DISABLED: 'The game server adapter is disabled. Enable the APEX gateway bridge.',
     PROTECTED_OWNER: 'The game server protects the owner from this action.',
     PROTECTED_ITEM: 'That item is reserved or cannot be granted or removed.',
     INVALID_PLAYER_ID: 'Use the permanent 6–10 digit APEX player ID.',
@@ -302,7 +327,7 @@ function resultText(envelope, redact) {
   return lines.join('\n').slice(0, MAX_CONTENT);
 }
 
-function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = globalThis.fetch, now = Date.now } = {}) {
+function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = globalThis.fetch, now = Date.now, client } = {}) {
   const config = endpointConfig(env);
   const validIdentity = typeof ownerId === 'string' && DISCORD_ID.test(ownerId) && typeof guildId === 'string' && DISCORD_ID.test(guildId);
   const configured = Boolean(config && validIdentity && typeof fetchImpl === 'function');
@@ -326,7 +351,7 @@ function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = glo
     authorized(actorId);
     requireConfig();
     identifier(requestId, 'request ID', REQUEST_ID);
-    const payload = { request_id: requestId, guild_id: guildId, actor_id: actorId, action, ...validateFields(action, fields) };
+    const payload = { request_id: requestId, guild_id: guildId, actor_id: actorId, action:action==='banfor'?'ban':action, ...validateFields(action, fields) };
     const controller = new AbortController();
     let timer;
     const work = (async () => {
@@ -383,7 +408,7 @@ function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = glo
     if (!force && cachedCatalog && now() < catalogExpiresAt) return cachedCatalog;
     const boundedLimit = Math.max(1, Math.min(timeoutMs, Number.isFinite(limit) ? limit : timeoutMs));
     if (!catalogRequest) {
-      const pending = sendRequest('catalog_data', {}, actorId, requestId || `catalog:${randomUUID()}`, boundedLimit)
+      const pending = sendRequest('catalog_data', {}, actorId, requestId || `catalog:${randomUUID()}`, timeoutMs)
         .then(envelope => {
           const catalog = normalizeCatalog(envelope.result);
           cachedCatalog = catalog;
@@ -407,10 +432,12 @@ function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = glo
     try {
       const focused = i.options.getFocused(true);
       if (!['item', 'rank', 'group'].includes(focused.name)) return await i.respond([]);
-      const catalog = await getCatalog({ actorId: i.user.id, requestId: i.id, timeoutMs: AUTOCOMPLETE_TIMEOUT_MS });
+      let catalog;
+      try{catalog=await getCatalog({actorId:i.user.id,requestId:i.id,timeoutMs:AUTOCOMPLETE_TIMEOUT_MS});}
+      catch(e){if(!cachedCatalog)throw e;catalog=cachedCatalog;}
       const operation = i.options.getSubcommand();
       const search = String(focused.value ?? '').toLowerCase();
-      const list = focused.name === 'rank' ? catalog.roles : focused.name === 'group' ? catalog.bundles
+      const list = focused.name === 'rank' ? catalog.roles.map(r=>r.id==='delegated_owner'?{id:'owner',name:'Owner'}:r.id==='co_owner'?{...r,name:'Co-Owner'}:r.id==='staff'?{...r,name:'Moderator'}:r) : focused.name === 'group' ? catalog.bundles
         : catalog.items.filter(entry => operation === 'remove' ? entry.revocable : entry.grantable);
       suggestions = list.filter(entry => `${entry.id} ${entry.name}`.toLowerCase().includes(search)).slice(0, 25)
         .map(entry => ({ name: text(`${entry.name} (${entry.id})`, 100), value: entry.id }));
@@ -436,7 +463,10 @@ function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = glo
       case 'give': fields = { ...player(), item: string('item'), minutes: number('minutes') ?? 0 }; break;
       case 'remove': fields = { ...player(), item: string('item') }; break;
       case 'coins': fields = { ...player(), amount: number('amount') }; break;
-      case 'role': fields = { ...player(), rank: string('rank') }; break;
+      case 'role': {const d=string('duration');fields={...player(),rank:string('rank'),...(d===null?{}:{duration:d})};break;}
+      case 'grantmenu': fields={...player(),menu:string('menu'),duration:string('duration')};break;
+      case 'revokemenu': fields={...player(),menu:string('menu')};break;
+      case 'banfor': fields={...player(),duration:string('duration')};break;
       case 'bundle': fields = { ...player(), group: string('group') }; break;
       case 'live': {
         const enabled = options.getBoolean('enabled');
@@ -466,7 +496,11 @@ function createGameBridge({ ownerId, guildId, env = process.env, fetchImpl = glo
       }
       // Acknowledge before configuration, parsing, catalog or network work.
       await i.deferReply({ flags: EPHEMERAL });
-      await respond(i, await execute(i));
+      const sub=i.options.getSubcommand();
+      {
+        await respond(i, await execute(i));
+        if(sub==='status'||sub==='catalog')void getCatalog({actorId:i.user.id}).catch(()=>{});
+      }
     } catch (error) {
       if (!isAutocomplete) {
         const message = error instanceof GameBridgeError ? error.message : 'The game request could not be completed. Check the command options and bridge configuration.';
